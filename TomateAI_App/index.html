@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TomateAI · Segmentación y Mapa de Madurez (Grupo 4)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍅</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="vendor/ort/ort.min.js"></script>
+  <script src="data/project_data.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">🍅</div>
+      <div>
+        <h1>TomateAI · Segmentación y Mapa de Madurez</h1>
+        <p>Proyecto Tomate Grupo 4 · UTMACH · Ejecución autónoma en CPU</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Secciones principales">
+      <button class="nav-btn active" data-tab="lab">🔬 Laboratorio en Vivo</button>
+      <button class="nav-btn" data-tab="history">📋 Historial y Reportes <span id="history-count-badge" class="badge badge-slate">0</span></button>
+      <button class="nav-btn" data-tab="compare">📊 Comparación NB07</button>
+      <button class="nav-btn" data-tab="guide">🎓 Guía Didáctica</button>
+    </nav>
+
+    <button id="btn-open-users" class="user-pill" title="Cambiar o crear perfil de usuario">
+      <span id="active-user-avatar" class="user-avatar">E</span>
+      <span class="user-info">
+        <span id="active-user-name" class="user-name">Estudiante</span>
+        <span id="active-user-role" class="user-role">Modo Aprendizaje</span>
+      </span>
+      <span class="small muted">▾</span>
+    </button>
+  </header>
+
+  <main class="container">
+    <!-- ==================== TAB 1: LABORATORIO EN VIVO ==================== -->
+    <section id="tab-lab" class="tab-panel active">
+      <div class="grid-lab">
+        <!-- Panel de control izquierdo -->
+        <aside class="card">
+          <h2 class="card-title">
+            <span>1. Cargar Imagen y Motor IA</span>
+            <span id="model-ready-pill" class="badge badge-blue">Listo</span>
+          </h2>
+
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Subir imagen de tomate">
+            <div style="font-size: 1.7rem;">📷</div>
+            <div style="font-weight: 700; font-size: 0.9rem;">Sube o arrastra una foto de tomate</div>
+            <div class="small muted">JPG, PNG o WebP · Sin salir de tu laptop</div>
+            <input id="file-input" type="file" accept="image/*" hidden />
+          </div>
+
+          <div style="display: flex; gap: 8px; margin-top: 10px;">
+            <button id="btn-webcam" class="btn btn-sm btn-full">🎥 Usar Cámara Web</button>
+            <button id="btn-capture-cam" class="btn btn-sm btn-primary btn-full" style="display:none;">📸 Capturar</button>
+          </div>
+          <div id="webcam-box" class="webcam-box">
+            <video id="webcam-video" autoplay playsinline muted></video>
+          </div>
+
+          <div class="control-group" style="margin-top: 14px;">
+            <label>
+              <span>O elige una muestra real (Test Laboro Tomato)</span>
+            </label>
+            <div id="sample-grid" class="sample-grid"></div>
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin: 14px 0;" />
+
+          <div class="control-group">
+            <label for="engine-select"><span>Modelo de Inferencia Local</span></label>
+            <select id="engine-select">
+              <option value="yolo">YOLO11n-seg (Ganador · Instancias + Madurez)</option>
+              <option value="unet">U-Net (Segmentación Semántica por Píxel)</option>
+              <option value="both">Comparar YOLO11n-seg vs U-Net (Lado a Lado)</option>
+            </select>
+          </div>
+
+          <div class="control-group" id="yolo-conf-group">
+            <label for="conf-range">
+              <span>Umbral de Confianza (YOLO)</span>
+              <span id="conf-val">0.25</span>
+            </label>
+            <input id="conf-range" type="range" min="0.10" max="0.85" step="0.05" value="0.25" />
+          </div>
+
+          <div class="control-group">
+            <label for="opacity-range">
+              <span>Opacidad del Mapa / Máscara</span>
+              <span id="opacity-val">55%</span>
+            </label>
+            <input id="opacity-range" type="range" min="0.15" max="0.90" step="0.05" value="0.55" />
+          </div>
+
+          <div class="control-group" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span class="small" style="font-weight:600;">Guardar automáticamente en historial</span>
+            <input id="autosave-toggle" type="checkbox" checked style="width:auto; transform:scale(1.15);" />
+          </div>
+
+          <button id="btn-run-inference" class="btn btn-primary btn-full" style="padding: 11px 14px; font-size:0.94rem;">
+            ⚡ Analizar Imagen
+          </button>
+
+          <div style="display: flex; gap: 8px; margin-top: 8px;">
+            <button id="btn-save-history" class="btn btn-sm btn-full" disabled>💾 Guardar</button>
+            <button id="btn-quick-pdf" class="btn btn-sm btn-full" disabled>🖨️ Reporte PDF</button>
+          </div>
+        </aside>
+
+        <!-- Panel derecho de resultados -->
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div class="card">
+            <div class="viewer-toolbar">
+              <div>
+                <h2 class="card-title" style="margin:0;">2. Visualización Interactiva y Mapa de Madurez</h2>
+                <div id="active-image-subtitle" class="small muted">Selecciona una muestra o sube una foto para comenzar</div>
+              </div>
+              <div class="seg-pills" role="group" aria-label="Modo de visualización">
+                <button class="seg-pill active" data-view="maturity">Mapa de Madurez</button>
+                <button class="seg-pill" data-view="instances">Instancias / Cajas</button>
+                <button class="seg-pill" data-view="classes">6 Clases (Grande/Cherry)</button>
+                <button class="seg-pill" data-view="original">Original</button>
+              </div>
+            </div>
+
+            <div class="canvas-stage" id="canvas-stage">
+              <canvas id="main-canvas" width="640" height="640"></canvas>
+              <div id="compare-stage" class="stage-compare" style="display:none;">
+                <div class="stage-compare-col">
+                  <h4>YOLO11n-seg (Instancias → Madurez)</h4>
+                  <canvas id="compare-yolo-canvas" width="640" height="640"></canvas>
+                </div>
+                <div class="stage-compare-col">
+                  <h4>U-Net (Semántica por Píxel)</h4>
+                  <canvas id="compare-unet-canvas" width="640" height="640"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <div class="status-bar">
+              <span id="inference-status">⏳ Listo para analizar. Los modelos ONNX se cargan localmente una sola vez.</span>
+              <span id="latency-badge" class="badge badge-slate">Latencia: -- ms</span>
+            </div>
+
+            <div class="legend-row">
+              <span class="legend-item"><span class="legend-dot" style="background:#22c55e;"></span> Verde (Inmaduro)</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span> Semimaduro (Pintón)</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#ef4444;"></span> Maduro (Óptimo)</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#10b981;"></span> Cherry / Grande (Vista 6 clases)</span>
+            </div>
+
+            <!-- Explicador didáctico del pipeline en vivo -->
+            <div class="pipeline-steps">
+              <div class="pipe-step">
+                <strong>Paso 1 · Letterbox 640×640</strong>
+                <span id="pipe-step-1">Normalización RGB [0,1] y relleno gris (114) respetando orientación EXIF.</span>
+              </div>
+              <div class="pipe-step">
+                <strong>Paso 2 · Red Neuronal CPU</strong>
+                <span id="pipe-step-2">Inferencia local con ONNX Runtime WebAssembly sin servidor ni GPU.</span>
+              </div>
+              <div class="pipe-step">
+                <strong>Paso 3 · Máscaras</strong>
+                <span id="pipe-step-3">NMS (IoU 0.70) + prototipos 160×160 (YOLO) o argmax por píxel (U-Net).</span>
+              </div>
+              <div class="pipe-step">
+                <strong>Paso 4 · Mapa de Madurez</strong>
+                <span id="pipe-step-4">Agrupación de 6 subclases a Verde, Semimaduro y Maduro + prioridad.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPIs de conteo y madurez -->
+          <div class="grid-4">
+            <div class="kpi-card">
+              <div class="kpi-label">Frutos Detectados / Área</div>
+              <div id="kpi-total" class="kpi-value">--</div>
+              <div id="kpi-size-split" class="kpi-sub">Grande / Cherry</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" style="color:#15803d;">🟢 Verdes</div>
+              <div id="kpi-verde" class="kpi-value" style="color:#15803d;">--</div>
+              <div id="kpi-verde-pct" class="kpi-sub">--% del total</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" style="color:#b45309;">🟠 Semimaduros</div>
+              <div id="kpi-semi" class="kpi-value" style="color:#d97706;">--</div>
+              <div id="kpi-semi-pct" class="kpi-sub">--% del total</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" style="color:#b91c1c;">🔴 Maduros</div>
+              <div id="kpi-maduro" class="kpi-value" style="color:#dc2626;">--</div>
+              <div id="kpi-maduro-pct" class="kpi-sub">Fracción madura: --</div>
+            </div>
+          </div>
+
+          <!-- Recomendación agronómica y notas -->
+          <div class="card">
+            <h3 class="card-title">
+              <span>3. Diagnóstico de Madurez y Notas de Campo</span>
+              <span id="harvest-priority-badge" class="badge badge-slate">Sin análisis</span>
+            </h3>
+            <div id="harvest-banner" class="harvest-banner monitoreo">
+              <strong id="harvest-title">Ejecuta un análisis para obtener la recomendación de cosecha</strong>
+              <p id="harvest-desc" class="muted" style="margin: 6px 0 0;">
+                La aplicación calcula la fracción madura visual y sugiere la acción agronómica correspondiente (cosecha inmediata, selectiva o monitoreo).
+              </p>
+            </div>
+
+            <div id="nb08-reference-box" class="callout" style="margin-top: 12px; display:none;"></div>
+
+            <div class="grid-2" style="margin-top: 12px; align-items: start;">
+              <div>
+                <label for="lab-notes" class="small" style="font-weight:700; display:block; margin-bottom:4px;">Notas del usuario / lote / invernadero</label>
+                <textarea id="lab-notes" rows="2" placeholder="Ej: Invernadero 2, hilera B, revisión matutina..."></textarea>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Clase (6 + Fondo)</th>
+                      <th>Instancias</th>
+                      <th>Píxeles (%)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="live-class-breakdown">
+                    <tr><td colspan="3" class="muted">Sin datos aún.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: HISTORIAL Y REPORTES ==================== -->
+    <section id="tab-history" class="tab-panel">
+      <div class="grid-4" style="margin-bottom: 16px;">
+        <div class="kpi-card">
+          <div class="kpi-label">Inspecciones del Usuario</div>
+          <div id="hist-kpi-count" class="kpi-value">0</div>
+          <div id="hist-kpi-user" class="kpi-sub">Perfil activo</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Frutos Contabilizados</div>
+          <div id="hist-kpi-fruits" class="kpi-value">0</div>
+          <div class="kpi-sub">Acumulado en inspecciones</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Fracción Madura Promedio</div>
+          <div id="hist-kpi-mature" class="kpi-value">--%</div>
+          <div class="kpi-sub">Sobre registros filtrados</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Latencia Mediana Laptop</div>
+          <div id="hist-kpi-latency" class="kpi-value">-- ms</div>
+          <div class="kpi-sub">Rendimiento en este equipo</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="viewer-toolbar">
+          <div>
+            <h2 class="card-title" style="margin:0;">Historial Multi-Usuario y Exportación de Reportes</h2>
+            <p class="small muted" style="margin:2px 0 0;">Cada usuario conserva su propio historial local independiente, exportable a Excel (CSV), PDF imprimible o respaldo JSON.</p>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <button id="btn-export-csv" class="btn btn-primary btn-sm">📥 Exportar CSV (Excel)</button>
+            <button id="btn-export-pdf" class="btn btn-tomato btn-sm">🖨️ Generar Reporte PDF</button>
+            <button id="btn-export-json" class="btn btn-sm">📦 Respaldo JSON</button>
+            <label class="btn btn-sm" style="cursor:pointer;">
+              📤 Importar JSON
+              <input id="import-json-input" type="file" accept=".json,application/json" hidden />
+            </label>
+            <button id="btn-clear-history" class="btn btn-sm">🗑️ Vaciar Historial</button>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom: 14px;">
+          <div>
+            <input id="hist-search" type="search" placeholder="Buscar por imagen, notas o fecha..." />
+          </div>
+          <div>
+            <select id="hist-filter-priority">
+              <option value="all">Todas las prioridades</option>
+              <option value="Cosecha Inmediata">Cosecha Inmediata (≥60%)</option>
+              <option value="Cosecha Selectiva">Cosecha Selectiva (30–59%)</option>
+              <option value="Monitoreo">Monitoreo (&lt;30%)</option>
+            </select>
+          </div>
+          <div>
+            <select id="hist-filter-scope">
+              <option value="current">Solo usuario activo</option>
+              <option value="all">Todos los usuarios del equipo</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Vista</th>
+                <th>Fecha / Usuario</th>
+                <th>Imagen / Notas</th>
+                <th>Modelo (ms)</th>
+                <th>Verdes / Semi / Maduros</th>
+                <th>Fracción Madura</th>
+                <th>Prioridad</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody">
+              <tr><td colspan="8" class="muted">No hay análisis guardados aún.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: COMPARACIÓN NB07 ==================== -->
+    <section id="tab-compare" class="tab-panel">
+      <div class="callout" style="margin-bottom: 16px;">
+        <strong>Evaluación Independiente en Test Oficial (NB07 · 161 imágenes reservadas · CPU x86_64):</strong>
+        YOLO11n-seg proyectado a segmentación semántica superó estadísticamente a DeepLabV3 (+0.1351 mIoU) y a U-Net (+0.2584 mIoU), con pruebas de permutación pareadas ajustadas por Holm (<code>p_holm = 0.0006</code>).
+      </div>
+
+      <div class="grid-4" style="margin-bottom: 16px;">
+        <div class="kpi-card">
+          <div class="kpi-label">🥇 Ganador: YOLO11n-seg</div>
+          <div class="kpi-value" style="color:var(--primary);">0.7468</div>
+          <div class="kpi-sub">mIoU 6 frutos [IC95%: 0.700 – 0.791]</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🥈 Segundo: DeepLabV3</div>
+          <div class="kpi-value" style="color:var(--blue);">0.6117</div>
+          <div class="kpi-sub">mIoU 6 frutos [IC95%: 0.566 – 0.655]</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🥉 Tercero: U-Net</div>
+          <div class="kpi-value" style="color:var(--amber);">0.4884</div>
+          <div class="kpi-sub">mIoU 6 frutos [IC95%: 0.450 – 0.521]</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">⚡ Velocidad Mediana CPU</div>
+          <div class="kpi-value">380 ms</div>
+          <div class="kpi-sub">YOLO (2.63 FPS) vs 848 ms DeepLab vs 1276 ms U-Net</div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 16px;">
+        <div class="card">
+          <h3 class="card-title">Comparativa Global e Intervalos Bootstrap 95%</h3>
+          <div id="chart-global-models"></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">Rendimiento por Etapa de Madurez (3 Clases)</h3>
+          <div id="chart-maturity-stages"></div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 16px;">
+        <div class="card">
+          <div class="viewer-toolbar">
+            <h3 class="card-title" style="margin:0;">IoU por Subclase (6 Clases de Fruto)</h3>
+            <select id="cmp-metric-select" style="width:auto;">
+              <option value="iou">IoU</option>
+              <option value="dice">Dice (F1)</option>
+              <option value="precision">Precision</option>
+              <option value="recall">Recall</option>
+            </select>
+          </div>
+          <div id="chart-per-class"></div>
+        </div>
+
+        <div class="card">
+          <div class="viewer-toolbar">
+            <h3 class="card-title" style="margin:0;">Matriz de Confusión (Píxeles Test)</h3>
+            <div style="display:flex; gap:6px;">
+              <select id="cm-model-select" style="width:auto;">
+                <option value="YOLO11n-seg">YOLO11n-seg</option>
+                <option value="DeepLabV3">DeepLabV3</option>
+                <option value="U-Net">U-Net</option>
+              </select>
+              <select id="cm-norm-select" style="width:auto;">
+                <option value="row">% por fila (Recall)</option>
+                <option value="raw">Píxeles brutos</option>
+              </select>
+            </div>
+          </div>
+          <div id="cm-container" class="table-wrap"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Pruebas Estadísticas Pareadas (10,000 Bootstrap / Permutaciones + Corrección Holm)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Comparación (A vs B)</th>
+                <th>Diferencia mIoU (A − B)</th>
+                <th>IC 95% Bootstrap</th>
+                <th>p (Permutación)</th>
+                <th>p ajustado (Holm)</th>
+                <th>Significativo (α = 0.05)</th>
+              </tr>
+            </thead>
+            <tbody id="paired-tests-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: GUÍA DIDÁCTICA ==================== -->
+    <section id="tab-guide" class="tab-panel">
+      <div class="grid-2" style="margin-bottom: 16px;">
+        <div class="card">
+          <h3 class="card-title">1. El Dataset Laboro Tomato y Preprocesamiento (NB01–NB03)</h3>
+          <p class="muted">
+            El conjunto consta de <strong>804 imágenes</strong> y <strong>9,777 anotaciones</strong> de polígono clasificadas por tamaño (<em>Grande</em> vs <em>Cherry</em>) y etapa visual de madurez (<em>Verde</em>, <em>Semimaduro</em>, <em>Maduro</em>).
+          </p>
+          <div id="eda-classes-chart"></div>
+          <div class="callout callout-warn" style="margin-top: 12px;">
+            <strong>Hallazgo clave del EDA (NB02):</strong> 305 imágenes (235 de train y 70 de test) tenían orientación EXIF ≠ 1, provocando 1,691 incidencias geométricas aparentes. En NB03 se aplicó <code>ImageOps.exif_transpose</code> y redimensionado <strong>letterbox 640×640</strong> (relleno 114, <code>ignore_index=255</code>) reduciendo las incidencias a <strong>0</strong>.
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">2. ¿Instancias vs Segmentación Semántica?</h3>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div class="pipe-step">
+              <strong>YOLO11n-seg (Instancias · 2.84M parámetros)</strong>
+              Detecta y separa cada tomate individualmente incluso cuando están agrupados en racimo, gracias a sus pesos preentrenados COCO y cabezal de máscaras prototipo (32 prototipos de 160×160). Permite <strong>contar frutos uno por uno</strong> y además proyectarlos al mapa semántico.
+            </div>
+            <div class="pipe-step">
+              <strong>DeepLabV3 + MobileNetV3-Large (Semántica · 11.02M parámetros)</strong>
+              Clasifica cada píxel con módulo ASPP (convoluciones dilatadas multiescala + <code>GroupNorm(32)</code>) entrenado desde cero. Captura buen contexto global, aunque tiende a fusionar frutos cercanos.
+            </div>
+            <div class="pipe-step">
+              <strong>U-Net ligera desde cero (Semántica · 1.94M parámetros)</strong>
+              Codificador-decodificador simétrico con conexiones de salto (4 escalas, <code>base=16</code>). Sirve como línea base compacta sin preentrenamiento, mostrando la importancia del preentrenamiento en datasets agrícolas moderados.
+            </div>
+            <div class="pipe-step">
+              <strong>¿Por qué Accuracy global engaña? (Baseline Solo Fondo)</strong>
+              El 87.89% de los píxeles válidos corresponden al fondo (hojas, tallos, suelo). Un modelo que prediga siempre «fondo» logra 87.9% de accuracy pero <strong>0.00 de mIoU</strong> en frutos. Por ello evaluamos con <strong>mIoU y Dice de las 6 clases de fruto</strong>.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">3. Alcance y Limitaciones Científicas Honestas (NB07–NB08)</h3>
+        <ul id="limitations-list" style="margin:0; padding-left: 20px; display:flex; flex-direction:column; gap:8px;"></ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL PERFILES DE USUARIO ==================== -->
+  <div id="user-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="user-modal-title">👥 Perfiles Multi-Usuario (Local e Independiente)</h3>
+        <button id="btn-close-users" class="btn btn-sm">✕</button>
+      </div>
+      <p class="small muted" style="margin-top:0;">
+        Cada usuario tiene su propio historial, notas y preferencias almacenadas en este navegador/laptop sin requerir servidor externo.
+      </p>
+      <div id="profiles-list"></div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+      <h4 style="margin:0 0 8px; font-size:0.92rem;">Crear nuevo perfil de usuario</h4>
+      <div class="grid-2">
+        <div>
+          <input id="new-user-name" type="text" placeholder="Nombre (ej: Ana Pérez)" maxlength="32" />
+        </div>
+        <div>
+          <select id="new-user-role">
+            <option value="Estudiante">Estudiante</option>
+            <option value="Docente / Investigador">Docente / Investigador</option>
+            <option value="Productor / Técnico">Productor / Técnico</option>
+          </select>
+        </div>
+      </div>
+      <button id="btn-create-user" class="btn btn-primary btn-full" style="margin-top:10px;">+ Crear y Activar Perfil</button>
+    </div>
+  </div>
+
+  <!-- ==================== CONTENEDOR DE IMPRESIÓN PDF ==================== -->
+  <section id="print-report" aria-hidden="true"></section>
+
+  <script src="app.js"></script>
+</body>
+</html>
